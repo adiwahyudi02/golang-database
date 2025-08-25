@@ -105,3 +105,82 @@ func TestDataTypeMapping (t *testing.T) {
 
 }
 
+func TestSqlInjection (t *testing.T) {
+	db := GetConnection()
+	defer db.Close()
+
+	ctx := context.Background()
+
+	// this will success, even though the username and password is wrong
+	username := "admin'; #"
+	password := "salah"
+
+	// This is prone to SQL injection attacks, because we can manipulate the username and password parameters,
+	// to solve this problem, we can use prepared statements on the Exec or Query
+	script := "select username from user where username='" + username + "' and password='" + password + "' limit 1"
+
+	rows, err := db.QueryContext(ctx, script)
+	if err != nil {
+		panic(err)
+	}
+	defer rows.Close()
+
+	if rows.Next() {
+		var username string
+		err := rows.Scan(&username)
+		if err != nil {
+			panic(err)
+		}
+		fmt.Println("Success login as", username)
+	} else {
+		fmt.Println("Failed login")
+	}
+}
+
+func TestSqlInjectionSafely (t *testing.T) {
+	db := GetConnection()
+	defer db.Close()
+
+	ctx := context.Background()
+
+	// this will fail, because the username and password is escaped via the parameter
+	username := "admin'; #"
+	password := "salah"
+
+	script := "select username from user where username = ? and password = ? limit 1"
+
+	rows, err := db.QueryContext(ctx, script, username, password)
+	if err != nil {
+		panic(err)
+	}
+	defer rows.Close()
+
+	if rows.Next() {
+		var username string
+		err := rows.Scan(&username)
+		if err != nil {
+			panic(err)
+		}
+		fmt.Println("Success login as", username)
+	} else {
+		fmt.Println("Failed login")
+	}
+}
+
+func TestExecSqlParameter (t *testing.T) {
+	db := GetConnection()
+	defer db.Close()
+
+	ctx := context.Background()
+
+	id := "fulan; DROP TABLE customer; #"
+	name := "Fulan"
+
+	script := "insert into customer(id, name) values(?, ?)"
+	_, err := db.ExecContext(ctx, script, id, name)
+	if err != nil {
+		panic(err)
+	}
+
+	fmt.Println("Success insert data into customer")
+}
