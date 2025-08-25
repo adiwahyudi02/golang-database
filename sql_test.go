@@ -268,3 +268,57 @@ func TestPrepareStatement (t *testing.T) {
 		fmt.Println("Success insert data into comments with id", id)
 	}
 }
+
+/*
+  Transactions in Go
+
+  - By default, all SQL commands executed in Go are automatically committed 
+    to the database (auto-commit).
+  - However, we can use transactions so that SQL commands are not immediately committed. 
+    This gives us control to either commit or rollback later.
+  - To start a transaction, we use the function `DB.Begin()`, which returns 
+    a `Tx` struct representing the transaction.
+  - The `Tx` struct is then used instead of `DB` to execute queries. 
+    Most functions available in `DB` are also available in `Tx`, 
+    such as `Exec`, `Query`, or `Prepare`.
+  - After finishing all operations within the transaction, 
+    we can call `Tx.Commit()` to permanently save the changes, 
+    or `Tx.Rollback()` to undo them.
+*/
+
+func TestTransaction(t *testing.T) {
+	db := GetConnection()
+	defer db.Close()
+
+	ctx := context.Background()
+
+	tx, err := db.Begin()
+	if err != nil {
+		panic(err)
+	}
+
+	// do transaction
+
+	script := "insert into comments(email, comment) values(?, ?)"
+	for i := range 10 {
+		email := fmt.Sprintf("email-%d@example.com", i)
+		comment := fmt.Sprintf("Comment test %d", i)
+
+		result, err := tx.ExecContext(ctx, script, email, comment)
+		if err != nil {
+			panic(err)
+		}
+
+		id, err := result.LastInsertId()
+		if err != nil {
+			panic(err)
+		}
+
+		fmt.Println("Success insert data into comments with id", id)
+	}
+
+	err = tx.Rollback()
+	if err != nil {
+		panic(err)
+	}
+}
