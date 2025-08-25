@@ -207,3 +207,64 @@ func TestAutoIncrement (t *testing.T) {
 
 	fmt.Println("Success insert data into comments with id", id)
 }
+
+/*
+	Query or Exec with Parameters
+
+	- When we use Query or Exec with parameters, internally they rely 
+	  on prepared statements.
+	- The process is: first the statement is prepared, then the 
+	  parameters are bound and executed.
+	- This is convenient when running single queries, but sometimes 
+	  we want to perform the same operation multiple times with 
+	  different parameters (e.g., bulk inserts).
+	- In such cases, it’s more efficient to create and reuse a 
+	  prepared statement manually rather than relying on Query or Exec.
+
+	Prepare Statement
+
+	- A prepared statement is tied to a specific database connection.  
+	- Once prepared, the same statement can be executed multiple times 
+	  with different parameters, using the same connection.
+	- This makes execution faster and more efficient since the 
+	  preparation step only happens once.
+	- If we only use Query or Exec with parameters, we cannot guarantee 
+	  the same connection will be reused. As a result, the statement 
+	  may be re-prepared multiple times, even for the same SQL.
+	- To create a prepared statement, use:
+	      db.PrepareContext(ctx, sql)
+	- Prepared statements are represented by the `*sql.Stmt` struct.
+	- Like other SQL resources, a statement must be closed with Close() 
+	  when no longer needed.
+*/
+
+func TestPrepareStatement (t *testing.T) {
+	db := GetConnection()
+	defer db.Close()
+
+	ctx := context.Background()
+
+	script := "insert into comments(email, comment) values(?, ?)"
+	statement, err := db.PrepareContext(ctx, script)
+	if err != nil {
+		panic(err)
+	}
+	defer statement.Close()
+
+	for i := range 10 {
+		email := fmt.Sprintf("email-%d@example.com", i)
+		comment := fmt.Sprintf("Comment test %d", i)
+
+		result, err := statement.ExecContext(ctx, email, comment)
+		if err != nil {
+			panic(err)
+		}
+
+		id, err := result.LastInsertId()
+		if err != nil {
+			panic(err)
+		}
+
+		fmt.Println("Success insert data into comments with id", id)
+	}
+}
