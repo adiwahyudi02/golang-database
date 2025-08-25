@@ -184,3 +184,26 @@ func TestExecSqlParameter (t *testing.T) {
 
 	fmt.Println("Success insert data into customer")
 }
+
+func TestAutoIncrement (t *testing.T) {
+	db := GetConnection()
+	defer db.Close()
+
+	ctx := context.Background()
+
+	email := "adi@example.com"
+	comment := "Comment test"
+
+	script := "insert into comments(email, comment) values(?, ?)"
+	result, err := db.ExecContext(ctx, script, email, comment)
+	if err != nil {
+		panic(err)
+	}
+
+	id, err := result.LastInsertId()
+	if err != nil {
+		panic(err)
+	}
+
+	fmt.Println("Success insert data into comments with id", id)
+}
